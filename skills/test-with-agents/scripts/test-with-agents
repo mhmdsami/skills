@@ -23,6 +23,8 @@ Model:
 State:
   Runs live under $TESTING_STATE_DIR (default ~/.local/state/test-with-agents).
   Each session has its own run directory with prompt, log, exit code, and metadata.
+  start and send refuse to run when SANDBOX_RUNTIME=1, because a sandboxed
+  caller blocks headless Chrome. Set TESTING_ALLOW_SANDBOX=1 to override.
 EOF
 }
 
@@ -54,6 +56,12 @@ resolve_opencode() {
 require_model() {
   [ -n "${AGENT_TESTING_PROVIDER:-}" ] || die "AGENT_TESTING_PROVIDER must be set"
   [ -n "${AGENT_TESTING_MODEL:-}" ] || die "AGENT_TESTING_MODEL must be set"
+}
+
+require_unsandboxed() {
+  [ "${TESTING_ALLOW_SANDBOX:-}" = "1" ] && return 0
+  [ "${SANDBOX_RUNTIME:-}" = "1" ] || return 0
+  die "the calling shell is sandboxed (SANDBOX_RUNTIME=1). A nested testing agent inherits it, so headless Chrome cannot register its Mach service and every browser step fails. Run this from an unsandboxed shell, or rerun the same command with sandboxing disabled. Set TESTING_ALLOW_SANDBOX=1 only to override deliberately." 78
 }
 
 new_session() {
@@ -107,6 +115,7 @@ cmd_start() {
   fi
   [ -n "$prompt" ] || die "start needs --prompt-file, --prompt, or a prompt"
 
+  require_unsandboxed
   require_model
   local opencode
   opencode="$(resolve_opencode)"
@@ -268,6 +277,7 @@ cmd_send() {
     message="$(cat)"
   fi
 
+  require_unsandboxed
   require_model
   local opencode dir session workdir code
   opencode="$(resolve_opencode)"

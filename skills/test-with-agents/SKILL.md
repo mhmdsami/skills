@@ -56,10 +56,19 @@ Default: `~/.local/state/test-with-agents/workdir`. Override with `--workdir <pa
 
 The default is outside the repo. Use absolute paths for code, or pass a checkout path when the agent must run project commands.
 
+## Sandboxes
+
+A harness that sandboxes Bash hands that sandbox to this script's child, so `opencode` and the browser inherit it. Chrome then dies before startup: `Auto-launch failed ... without writing DevToolsActivePort`, a daemon exit with no output, or `bootstrap_check_in ... error code (141)`. `--no-sandbox` does not help, because Chrome's own sandbox is not the one refusing. `--headed` is never the answer.
+
+Claude Code sets `SANDBOX_RUNTIME=1` in a sandboxed shell. Codex sandboxes Bash in `workspace-write` mode. `start` and `send` refuse to run when they see that marker, instead of producing a run that reports BLOCKED.
+
+Run smoke tests from an unsandboxed shell, or ask the harness to run the same command unsandboxed. `hc` and `launchctl submit` are blocked from inside the sandbox as well, so do not try to tunnel out. `TESTING_ALLOW_SANDBOX=1` overrides the refusal deliberately.
+
 ## Rules
 
 - Set `AGENT_TESTING_PROVIDER` and `AGENT_TESTING_MODEL`. The script rejects per-run model overrides.
 - One agent at a time unless the task needs parallel runs.
 - Local and dev only. `--auto` approves every tool call the nested agent makes.
+- Smoke tests only. A review or research helper is not a test, so start it in Herdr Core with `hc run --bg` instead.
 - Give it a narrow prompt: what to open, what to click, what to report.
 - Do not call `opencode run --auto` directly.
