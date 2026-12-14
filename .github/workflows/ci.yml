@@ -27,12 +27,14 @@ jobs:
             exit 0
           fi
           base="${{ github.event.before }}"
-          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]]; then
+          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]] || ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
             echo "app=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE '(^|/)docs/|\.md$|^\.github/' || true)
-          if [ -n "$changed" ]; then
+          changed=$(git diff --name-only "$base" "${{ github.sha }}" | grep -vE '(^|/)docs/|^\.github/' || true)
+          skill_bodies=$(printf '%s\n' "$changed" | grep -E '^skills/.+\.md$' || true)
+          other_changes=$(printf '%s\n' "$changed" | grep -vE '\.md$' || true)
+          if [ -n "$other_changes" ] || [ -n "$skill_bodies" ]; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
