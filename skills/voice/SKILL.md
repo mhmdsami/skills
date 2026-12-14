@@ -1,6 +1,6 @@
 ---
 name: voice
-description: Draft and edit in Sami's voice for PRs, Slack messages, and technical documents. 
+description: Draft and edit in Sami's voice for PRs, Slack messages, and technical documents.
 tags: writing, voice
 ---
 
