@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import { listPrivateSkills, putPrivateSkill } from "@/lib/private-skills";
+import { validateSkillFiles, type PrivateSkillFile } from "@/lib/skill-files";
 import { authorized, validSlug } from "@/lib/token";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!authorized(request, env().SKILLS_TOKEN)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: { slug?: unknown; content?: unknown };
+  let body: { slug?: unknown; content?: unknown; files?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -28,6 +29,13 @@ export async function POST(request: Request) {
   if (!content) return Response.json({ error: "Skill content is required." }, { status: 400 });
   if (content.length > maxContentLength) return Response.json({ error: "Skill content must be under 200 KB." }, { status: 413 });
 
-  const meta = await putPrivateSkill(env(), slug, content);
+  let files: PrivateSkillFile[] | undefined;
+  if (body.files !== undefined) {
+    const checked = validateSkillFiles(body.files);
+    if (checked.error) return Response.json({ error: checked.error }, { status: 400 });
+    files = checked.files;
+  }
+
+  const meta = await putPrivateSkill(env(), slug, content, "", files);
   return Response.json({ skill: meta });
 }

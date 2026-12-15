@@ -1,8 +1,12 @@
 import type { Env } from "@/env";
+import { validateSkillFiles, type PrivateSkillFile } from "./skill-files.ts";
 
 const key = (slug: string) => `skills/${slug}/SKILL.md`;
 const versionKey = (slug: string, id: string) => `skills/${slug}/versions/${id}.md`;
+const filesPrefix = (slug: string) => `skills/${slug}/files/`;
+const versionFilesPrefix = (slug: string, id: string) => `skills/${slug}/versions/${id}/files/`;
 const markdown = { httpMetadata: { contentType: "text/markdown; charset=utf-8" } };
+const textFile = { httpMetadata: { contentType: "text/plain; charset=utf-8" } };
 
 export type PrivateSkillMeta = {
   slug: string;
@@ -50,12 +54,48 @@ export function parseFrontmatter(slug: string, content: string): PrivateSkillMet
   return { slug, name, description, tags };
 }
 
-export async function putPrivateSkill(e: Env, slug: string, content: string, author = ""): Promise<PrivateSkillMeta> {
+async function listKeys(e: Env, prefix: string): Promise<string[]> {
+  const keys: string[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const listed = await e.BUCKET.list({ prefix, cursor });
+    keys.push(...listed.objects.map((object) => object.key));
+    if (!listed.truncated || !listed.cursor) return keys;
+    cursor = listed.cursor;
+  }
+}
+
+async function readFiles(e: Env, prefix: string): Promise<PrivateSkillFile[]> {
+  const keys = await listKeys(e, prefix);
+  const files = await Promise.all(keys.map(async (objectKey) => {
+    const object = await e.BUCKET.get(objectKey);
+    return object ? { path: objectKey.slice(prefix.length), content: await object.text() } : null;
+  }));
+  return files.filter((file): file is PrivateSkillFile => file !== null).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function putPrivateSkill(e: Env, slug: string, content: string, author = "", files?: PrivateSkillFile[]): Promise<PrivateSkillMeta> {
   const meta = parseFrontmatter(slug, content);
   const id = crypto.randomUUID();
+  let nextFiles: PrivateSkillFile[];
+  if (files === undefined) {
+    nextFiles = await listPrivateSkillFiles(e, slug);
+  } else {
+    const checked = validateSkillFiles(files);
+    if (checked.error) throw new Error(checked.error);
+    nextFiles = checked.files ?? [];
+  }
+  const prefix = filesPrefix(slug);
+  const versionPrefix = versionFilesPrefix(slug, id);
+  const existingKeys = await listKeys(e, prefix);
+  const nextKeys = new Set(nextFiles.map((file) => `${prefix}${file.path}`));
+  const staleKeys = existingKeys.filter((objectKey) => !nextKeys.has(objectKey));
   await Promise.all([
     e.BUCKET.put(key(slug), content, markdown),
     e.BUCKET.put(versionKey(slug, id), content, markdown),
+    ...nextFiles.map((file) => e.BUCKET.put(`${prefix}${file.path}`, file.content, textFile)),
+    ...nextFiles.map((file) => e.BUCKET.put(`${versionPrefix}${file.path}`, file.content, textFile)),
+    ...staleKeys.map((objectKey) => e.BUCKET.delete(objectKey)),
   ]);
   await Promise.all([
     e.DB.prepare(
@@ -85,6 +125,10 @@ export async function getPrivateSkill(e: Env, slug: string): Promise<string | nu
   const object = await e.BUCKET.get(key(slug));
   if (!object) return null;
   return object.text();
+}
+
+export async function listPrivateSkillFiles(e: Env, slug: string): Promise<PrivateSkillFile[]> {
+  return readFiles(e, filesPrefix(slug));
 }
 
 export async function getPrivateSkillMeta(e: Env, slug: string): Promise<PrivateSkillMeta | null> {
@@ -125,12 +169,15 @@ export async function getVersionContent(e: Env, slug: string, id: string): Promi
   return object ? object.text() : null;
 }
 
+export async function getVersionFiles(e: Env, slug: string, id: string): Promise<PrivateSkillFile[]> {
+  return readFiles(e, versionFilesPrefix(slug, id));
+}
+
 export async function deletePrivateSkill(e: Env, slug: string): Promise<void> {
-  const { results } = await e.DB.prepare("SELECT id FROM private_skill_versions WHERE slug = ?")
-    .bind(slug)
-    .all<{ id: string }>();
-  await Promise.all((results ?? []).map((version) => e.BUCKET.delete(versionKey(slug, version.id))));
-  await e.BUCKET.delete(key(slug));
+  const keys = await listKeys(e, `skills/${slug}/`);
+  for (let index = 0; index < keys.length; index += 1000) {
+    await e.BUCKET.delete(keys.slice(index, index + 1000));
+  }
   await Promise.all([
     e.DB.prepare("DELETE FROM private_skills WHERE slug = ?").bind(slug).run(),
     e.DB.prepare("DELETE FROM private_skill_versions WHERE slug = ?").bind(slug).run(),

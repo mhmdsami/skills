@@ -1,5 +1,6 @@
 import { env } from "@/env";
-import { getPrivateSkill, getPrivateSkillMeta } from "@/lib/private-skills";
+import { getPrivateSkill, getPrivateSkillMeta, listPrivateSkillFiles } from "@/lib/private-skills";
+import { buildTarGz } from "@/lib/bundle";
 import { authorizeSlug } from "@/lib/access-keys";
 import { validSlug } from "@/lib/token";
 import { writeAudit } from "@/lib/audit";
@@ -21,13 +22,28 @@ export async function GET(request: Request) {
 
   await writeAudit(`key:${keyId.slice(0, 8)}`, "key.use", slug);
 
-  return new Response(body, {
+  const files = await listPrivateSkillFiles(env(), slug);
+  const headers = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Robots-Tag": "noindex",
+    "Cache-Control": "no-store",
+  };
+  if (files.length === 0) {
+    return new Response(body, {
+      headers: {
+        ...headers,
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": 'inline; filename="SKILL.md"',
+      },
+    });
+  }
+
+  const archive = await buildTarGz([{ path: "SKILL.md", content: body }, ...files]);
+  return new Response(archive, {
     headers: {
-      "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": 'inline; filename="SKILL.md"',
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex",
-      "Cache-Control": "no-store",
+      ...headers,
+      "Content-Type": "application/gzip",
+      "Content-Disposition": `attachment; filename="${slug}.tar.gz"`,
     },
   });
 }

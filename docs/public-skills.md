@@ -33,7 +33,7 @@ One skill:
 npx skills add https://skills.sam1.space/skills/<name>
 ```
 
-The catalog lists every public skill with its install command and source link.
+Every file in the skill folder is bundled with `SKILL.md` into a `.tar.gz` response when the folder has related files; folders with only `SKILL.md` return markdown. The catalog lists every public skill with its install command and source link.
 
 ## Parsing
 

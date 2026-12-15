@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireViewer, type Viewer } from "@/lib/session";
-import { archivePrivateSkill, deletePrivateSkill, getVersionContent, parseFrontmatter, putPrivateSkill, unarchivePrivateSkill } from "@/lib/private-skills";
+import { archivePrivateSkill, deletePrivateSkill, getVersionContent, getVersionFiles, parseFrontmatter, putPrivateSkill, unarchivePrivateSkill } from "@/lib/private-skills";
+import { validateSkillFiles, type PrivateSkillFile } from "@/lib/skill-files";
 import { deleteRecommendation, putRecommendation } from "@/lib/recommendations";
 import { createKey, revokeKey } from "@/lib/access-keys";
 import { writeAudit } from "@/lib/audit";
@@ -36,7 +37,20 @@ export async function savePrivateSkillAction(formData: FormData): Promise<FormSt
     if (!validSlug(slug)) return { error: "Add a valid name to the skill's frontmatter." };
     if (!content.trim()) return { error: "Skill content cannot be empty." };
     if (content.length > 200_000) return { error: "Skill content must be at most 200,000 characters." };
-    await putPrivateSkill(env(), slug, content, viewer.email);
+    let files: PrivateSkillFile[] | undefined;
+    const rawFiles = formData.get("files");
+    if (rawFiles !== null) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(String(rawFiles));
+      } catch {
+        return { error: "Files could not be read. Reload and try again." };
+      }
+      const checked = validateSkillFiles(parsed);
+      if (checked.error) return { error: checked.error };
+      files = checked.files;
+    }
+    await putPrivateSkill(env(), slug, content, viewer.email, files);
     await writeAudit(viewer.email, "skill.save", slug);
     return { success: true, message: "Skill saved.", ...(!existing ? { redirectTo: `/admin/skills/${slug}` } : {}) };
   });
@@ -47,9 +61,9 @@ export async function restorePrivateSkillAction(formData: FormData): Promise<For
     const slug = String(formData.get("slug") ?? "");
     const id = String(formData.get("id") ?? "");
     if (!validSlug(slug) || !id) return { error: "This version is invalid." };
-    const content = await getVersionContent(env(), slug, id);
+    const [content, files] = await Promise.all([getVersionContent(env(), slug, id), getVersionFiles(env(), slug, id)]);
     if (content === null) return { error: "This version is no longer available." };
-    await putPrivateSkill(env(), slug, content, viewer.email);
+    await putPrivateSkill(env(), slug, content, viewer.email, files);
     await writeAudit(viewer.email, "skill.restore", slug);
     return { success: true, message: "Version restored." };
   });
