@@ -70,5 +70,9 @@ Run smoke tests from an unsandboxed shell, or ask the harness to run the same co
 - One agent at a time unless the task needs parallel runs.
 - Local and dev only. `--auto` approves every tool call the nested agent makes.
 - Smoke tests only. A review or research helper is not a test, so start it in Herdr Core with `hc run --bg` instead.
+- Headless browser only. Every testing prompt states that the tester must never use `--headed`. If headless cannot launch, report BLOCKED or verify through the API with the UI's exact body.
+- Give the tester its own uniquely named browser sessions and close only those. Other agents keep their own sessions on the machine.
+- Do not pipe `start` through `tail` or `head`. Redirect its output to a file, then use `status` and `wait`.
+- Before re-running against the same fixtures, confirm the old tester is gone: no process has its session id in its args, and its browsers are closed.
 - Give it a narrow prompt: what to open, what to click, what to report.
 - Do not call `opencode run --auto` directly.

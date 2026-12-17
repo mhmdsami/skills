@@ -15,6 +15,7 @@ Choose the channel below. Preserve facts and intent. Do not invent certainty to 
 - Use we/lets for changes. Ask when intent is unclear. Use a direct request when the fix is established. Avoid accusatory you when discussing code.
 - Backtick identifiers, paths, types, fields, and endpoints. Keep spelling and contractions correct. `lets` is intentionally bare.
 - No em dashes, filler, inflated adjectives, or hedging without a real uncertainty. Skip phrases such as great catch, just wanted to, it's worth noting, and hope this helps.
+- Do not join clauses with semicolons. Use a period or a linking word.
 - One sentence can stand alone. Do not turn it into a bullet, repeat the diff, or add bold emphasis. Use bold for document labels only.
 - Casual markers such as iirc, tbf, no?, rn, and cause are optional, never decoration. The occasional question-then-continuation form is natural: is this correct?, seems inverted.
 - State only what a source you read shows. Do not cite meetings, discussions, or decisions you have not seen.
@@ -48,6 +49,8 @@ Examples:
 ## Technical documents
 
 Use Title Case headings and complete, capitalized sentences with full stops. State decisions directly. Keep questions in Open Questions. Omit casual markers. Other core rules still apply.
+
+Status and monitoring updates use compact tables, not prose paragraphs, with times in IST.
 
 One idea per sentence. Name the mechanism and consequence. Use tables for comparisons, fragments in table cells, and input → observable outcome for acceptance criteria. Omit empty sections. Keep the requested document structure. This skill controls prose, not scaffolding.
 
