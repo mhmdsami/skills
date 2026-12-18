@@ -25,4 +25,4 @@ Choose the highest-impact decision whose prerequisites are settled. After each a
 
 Look up facts yourself and delegate when permitted. While research runs, ask only questions independent of it. Leave decisions to the user.
 
-When the relevant decisions are resolved, summarize and confirm shared understanding before acting on the design.
+When the relevant decisions are resolved, state the selected action in concrete terms before dependent work or delegation. If a short acknowledgement could refer to opposite actions, especially when your recommendation differs from the user's proposal, clarify that one ambiguity first. Do not use this as a reason to request approval again for an already explicit decision.
